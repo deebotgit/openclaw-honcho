@@ -68,7 +68,7 @@ Run `openclaw honcho setup` to configure interactively, or set values directly i
 | `baseUrl`              | `string`   | `"https://api.honcho.dev"` | API endpoint (for self-hosted instances). |
 | `noisePatterns`        | `string[]` | built-in defaults          | Patterns to skip messages. User-provided patterns are merged with built-in defaults (unless `disableDefaultNoisePatterns` is set). |
 | `disableDefaultNoisePatterns` | `boolean` | `false`           | When `true`, built-in noise patterns are not applied — only `noisePatterns` entries are used. |
-| `crossSessionSearch`   | `boolean`  | `true`                     | Allow `memory_search` and `memory_get` to access any session. Set to `false` to restrict to the active session and its children. |
+| `crossSessionSearch`   | `boolean`  | `true`                     | Allow Honcho session-transcript runtime search to access any session. Set to `false` to restrict Honcho runtime reads/searches to the active session and its children. |
 | `ownerObserveOthers`   | `boolean`  | `false`                    | Whether the owner peer observes agent messages in Honcho's social model. |
 
 ### Self-Hosted / Local Honcho
@@ -199,7 +199,7 @@ openclaw honcho search <query> [-k N] [-d D]    # Semantic search over memory (t
 
 ## Local File Search (QMD Integration)
 
-This plugin automatically exposes OpenClaw's `memory_search` and `memory_get` tools when a memory backend is configured. This allows you to use both Honcho's cloud-based memory AND local file search together.
+This plugin exposes OpenClaw's `memory_search` and `memory_get` tools by delegating them to OpenClaw's memory-core host runtime. That means the generic memory tools use the configured local backend (QMD or builtin file memory) plus registered corpus supplements such as Memory Wiki, while `honcho_*` tools continue to use Honcho's cloud/self-hosted memory.
 
 ### Setup
 
@@ -240,8 +240,8 @@ When QMD is configured, you get both Honcho and local file tools:
 | Tool            | Source | Description                                              |
 | --------------- | ------ | -------------------------------------------------------- |
 | `honcho_*`      | Honcho | Cross-session memory, user modeling, dialectic reasoning |
-| `memory_search` | QMD    | Search local markdown files                              |
-| `memory_get`    | QMD    | Retrieve file content                                    |
+| `memory_search` | OpenClaw memory-core / QMD / Memory Wiki supplements | Search local markdown files, session transcripts, and registered corpus supplements with `corpus=memory\|sessions\|wiki\|all` |
+| `memory_get`    | OpenClaw memory-core / QMD / Memory Wiki supplements | Retrieve file content returned by local memory search or wiki corpus search |
 
 ### Troubleshooting
 

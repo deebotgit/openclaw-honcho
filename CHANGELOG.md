@@ -2,6 +2,14 @@
 
 All notable changes to `@honcho-ai/openclaw-honcho` will be documented in this file.
 
+## Unreleased
+
+### Fixed
+- **Generic memory tools delegate to OpenClaw memory-core**: `memory_search` and `memory_get` now call OpenClaw's memory-core host runtime, so they use the configured local backend (QMD or builtin files) instead of returning Honcho session-transcript results under generic memory tool names. The Honcho-specific tools remain available as `honcho_*`.
+- **Memory Wiki corpus compatibility**: Generic memory tools now include registered memory corpus supplements, enabling `corpus=wiki` and `corpus=all` to work with Memory Wiki while Honcho owns the memory slot.
+- **Active Memory compatibility**: The plugin keeps `memory_search` and `memory_get` registered and contract-declared so Active Memory's embedded recall agent can resolve its allowed fallback tools.
+- **Plugin contracts declare registered tools**: Manifest metadata now declares the five Honcho tools plus the generic memory tools registered by the plugin, satisfying OpenClaw plugin contract enforcement.
+
 ## [1.4.1] - 2026-04-29
 
 ### Fixed

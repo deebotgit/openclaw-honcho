@@ -24,7 +24,9 @@
       },
       "noisePatterns": {
         "type": "array",
-        "items": { "type": "string" },
+        "items": {
+          "type": "string"
+        },
         "description": "Additional substring patterns to skip messages. Built-in defaults (HEARTBEAT_OK, cron reminders, etc.) always apply."
       },
       "ownerObserveOthers": {
@@ -40,7 +42,7 @@
       "crossSessionSearch": {
         "type": "boolean",
         "default": true,
-        "description": "When true (default), memory_search/memory_get can return results from any session in the workspace. When false, results are scoped to the active session and its child sessions only."
+        "description": "When true (default), Honcho session-transcript runtime search can access any session in the workspace. When false, Honcho runtime reads/searches are scoped to the active session and its child sessions only."
       }
     }
   },
@@ -85,7 +87,18 @@
     "crossSessionSearch": {
       "label": "Cross-Session Search",
       "advanced": true,
-      "help": "When enabled (default), memory tools can return results from any session in the workspace. Disable to scope results to the active session only."
+      "help": "Controls Honcho session-transcript runtime scoping. Generic memory_search/memory_get delegate to OpenClaw memory-core/QMD and are not Honcho session search tools."
     }
+  },
+  "contracts": {
+    "tools": [
+      "honcho_ask",
+      "honcho_context",
+      "honcho_search_conclusions",
+      "honcho_search_messages",
+      "honcho_session",
+      "memory_get",
+      "memory_search"
+    ]
   }
 }

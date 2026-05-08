@@ -105,7 +105,8 @@ export default definePluginEntry({
     registerContextHook(api, state);
     registerCaptureHook(api, state);
 
-    // Tools (5 core + 2 passthrough)
+    // Tools: 5 Honcho-native tools plus generic memory_search/memory_get
+    // delegated to OpenClaw memory-core (QMD/builtin), not Honcho.
     registerSessionTool(api, state);
     registerContextTool(api, state);
     registerSearchTool(api, state);
