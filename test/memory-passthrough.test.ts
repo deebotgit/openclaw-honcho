@@ -111,6 +111,7 @@ describe("memory passthrough tools", () => {
       cfg: { memory: { backend: "qmd" } },
       agentId: "main",
       purpose: undefined,
+      sessionKey: expect.stringMatching(/^chat-dashboard-main-[0-9a-f]{24}$/),
     });
     expect(resolveMemoryBackendConfigMock).toHaveBeenCalledWith({
       cfg: { memory: { backend: "qmd" } },
@@ -120,6 +121,7 @@ describe("memory passthrough tools", () => {
       cfg: { memory: { backend: "qmd" } },
       agentId: "main",
       purpose: "status",
+      sessionKey: expect.stringMatching(/^chat-dashboard-main-[0-9a-f]{24}$/),
     });
   });
 
@@ -186,7 +188,7 @@ describe("memory passthrough tools", () => {
     expect(wikiSupplement.search).toHaveBeenCalledWith({
       query: "John",
       maxResults: undefined,
-      agentSessionKey: "s1",
+      agentSessionKey: expect.stringMatching(/^unknown-main-[0-9a-f]{24}$/),
     });
   });
 
@@ -232,7 +234,7 @@ describe("memory passthrough tools", () => {
       lookup: "People/John.md",
       fromLine: undefined,
       lineCount: undefined,
-      agentSessionKey: "s1",
+      agentSessionKey: expect.stringMatching(/^unknown-main-[0-9a-f]{24}$/),
     });
   });
 
@@ -258,6 +260,7 @@ describe("memory passthrough tools", () => {
       cfg: {},
       agentId: "main",
       purpose: undefined,
+      sessionKey: expect.stringMatching(/^unknown-main-[0-9a-f]{24}$/),
     });
   });
 });

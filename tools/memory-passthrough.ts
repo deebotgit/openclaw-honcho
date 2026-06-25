@@ -4,6 +4,7 @@ import type { OpenClawPluginApi } from "openclaw/plugin-sdk";
 // @ts-ignore - resolved by openclaw runtime
 import type { OpenClawConfig } from "openclaw/plugin-sdk/memory-core-host-runtime-core";
 import type { PluginState } from "../state.js";
+import { buildSessionKey } from "../helpers.js";
 
 const DEFAULT_SEARCH_RESULTS = 10;
 
@@ -50,6 +51,7 @@ type MemoryCoreEngineRuntime = {
     cfg: OpenClawConfig;
     agentId: string;
     purpose?: "default" | "status" | "cli";
+    sessionKey?: string;
   }) => Promise<{ manager: MemorySearchManager | null; error?: string }>;
 };
 
@@ -217,11 +219,17 @@ async function getCoreMemoryManager(ctx: ToolContext, purpose?: "default" | "sta
   if (!cfg) {
     return { manager: null, error: "OpenClaw runtime config unavailable" };
   }
+  const agentId = resolveAgentId(ctx);
+  const sessionKey = buildSessionKey({
+    sessionKey: ctx.sessionKey,
+    agentId,
+  });
   const { getMemorySearchManager } = await loadMemoryCoreEngineRuntime();
   return await getMemorySearchManager({
     cfg,
-    agentId: resolveAgentId(ctx),
+    agentId,
     purpose,
+    sessionKey,
   });
 }
 
@@ -298,6 +306,10 @@ export function registerMemoryPassthrough(api: OpenClawPluginApi, _state: Plugin
         const minScore = readNumberParam(input, "minScore");
         const corpus = readStringParam(input, "corpus");
         const limit = Math.max(1, Math.trunc(maxResults ?? DEFAULT_SEARCH_RESULTS));
+        const honchoSessionKey = buildSessionKey({
+          sessionKey: ctx.sessionKey,
+          agentId: ctx.agentId,
+        });
 
         try {
           let memoryResults: Array<Record<string, unknown>> = [];
@@ -317,7 +329,7 @@ export function registerMemoryPassthrough(api: OpenClawPluginApi, _state: Plugin
               memoryResults = await manager.search(query, {
                 maxResults: maxResults ?? undefined,
                 minScore: minScore ?? undefined,
-                sessionKey: ctx.sessionKey,
+                sessionKey: honchoSessionKey,
                 ...(sources ? { sources } : {}),
               });
               const status = manager.status?.() ?? {};
@@ -333,7 +345,7 @@ export function registerMemoryPassthrough(api: OpenClawPluginApi, _state: Plugin
             ? await searchMemoryCorpusSupplements({
               query,
               maxResults,
-              agentSessionKey: ctx.sessionKey,
+              agentSessionKey: honchoSessionKey,
             })
             : [];
 
@@ -378,6 +390,10 @@ export function registerMemoryPassthrough(api: OpenClawPluginApi, _state: Plugin
         const from = readNumberParam(input, "from", { integer: true });
         const lines = readNumberParam(input, "lines", { integer: true });
         const corpus = readStringParam(input, "corpus");
+        const honchoSessionKey = buildSessionKey({
+          sessionKey: ctx.sessionKey,
+          agentId: ctx.agentId,
+        });
 
         try {
           if (corpus === "wiki") {
@@ -385,7 +401,7 @@ export function registerMemoryPassthrough(api: OpenClawPluginApi, _state: Plugin
               relPath,
               from: from ?? undefined,
               lines: lines ?? undefined,
-              agentSessionKey: ctx.sessionKey,
+              agentSessionKey: honchoSessionKey,
             });
             return jsonResult(supplement ?? {
               path: relPath,
@@ -439,7 +455,7 @@ export function registerMemoryPassthrough(api: OpenClawPluginApi, _state: Plugin
                 relPath,
                 from: from ?? undefined,
                 lines: lines ?? undefined,
-                agentSessionKey: ctx.sessionKey,
+                agentSessionKey: honchoSessionKey,
               });
               if (supplement) return jsonResult(supplement);
             }
