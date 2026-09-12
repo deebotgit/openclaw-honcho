@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { flushMessages } from "../hooks/capture.js";
+import { buildSessionKey } from "../helpers.js";
 import type { PluginState } from "../state.js";
 
 const SENTINEL = "Conversation info (untrusted metadata):";
@@ -160,5 +161,86 @@ describe("flushMessages metadata", () => {
 
     expect(session.metadata).not.toHaveProperty("messageProvider");
     expect(session.metadata).not.toHaveProperty("lastSessionId");
+  });
+
+  it("opens an existing session without replacing its persisted metadata", async () => {
+    const { state, session } = createMockState();
+    session.metadata = { lastSavedIndex: 1, preserved: "yes" };
+    const api = { logger: loggerStub() } as never;
+
+    await flushMessages(
+      api,
+      state,
+      [
+        { role: "user", content: "already saved", timestamp: 1 },
+        { role: "assistant", content: "new reply", timestamp: 2 },
+      ],
+      { sessionKey: "agent:main:discord:dm:user-1", agentId: "main" },
+    );
+
+    expect((state.honcho.session as ReturnType<typeof vi.fn>).mock.calls[0]).toEqual([
+      buildSessionKey({ sessionKey: "agent:main:discord:dm:user-1", agentId: "main" }),
+    ]);
+    expect(session.metadata.preserved).toBe("yes");
+  });
+
+  it("watermarks intermediate batches by raw index when noise is filtered", async () => {
+    const { state, session } = createMockState();
+    state.cfg.noisePatterns = ["/^NOISE$/"];
+    const api = { logger: loggerStub() } as never;
+
+    const messages = Array.from({ length: 205 }, (_, index) => ({
+      role: "user",
+      content: index % 10 === 0 ? "NOISE" : `message-${index}`,
+      timestamp: index + 1,
+    }));
+
+    const saved = await flushMessages(
+      api,
+      state,
+      messages,
+      { sessionKey: "agent:main:discord:dm:user-1", agentId: "main" },
+    );
+
+    expect(saved).toBe(184);
+    expect(session.addMessages).toHaveBeenCalledTimes(2);
+    expect(session.addMessages.mock.calls.map(([chunk]) => chunk)).toHaveLength(2);
+    expect(session.addMessages.mock.calls[0][0]).toHaveLength(100);
+    expect(session.addMessages.mock.calls[1][0]).toHaveLength(84);
+    const watermarkCalls = session.setMetadata.mock.calls.map(([meta]) => meta.lastSavedIndex);
+    expect(watermarkCalls).toEqual([112, 205]);
+  });
+
+  it("resumes after a later batch failure without replaying the first batch", async () => {
+    const { state, session } = createMockState();
+    const api = { logger: loggerStub() } as never;
+    const messages = Array.from({ length: 205 }, (_, index) => ({
+      role: "user",
+      content: `message-${index}`,
+      timestamp: index + 1,
+    }));
+
+    session.addMessages
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("second batch failed"));
+
+    await expect(
+      flushMessages(api, state, messages, {
+        sessionKey: "agent:main:discord:dm:user-1",
+        agentId: "main",
+      }),
+    ).rejects.toThrow("second batch failed");
+    expect(session.setMetadata.mock.calls.at(-1)?.[0].lastSavedIndex).toBe(100);
+
+    session.addMessages.mockResolvedValue(undefined);
+    const resumed = await flushMessages(api, state, messages, {
+      sessionKey: "agent:main:discord:dm:user-1",
+      agentId: "main",
+    });
+
+    expect(resumed).toBe(105);
+    expect(session.addMessages.mock.calls[2][0]).toHaveLength(100);
+    expect(session.addMessages.mock.calls[3][0]).toHaveLength(5);
+    expect(session.setMetadata.mock.calls.at(-1)?.[0].lastSavedIndex).toBe(205);
   });
 });

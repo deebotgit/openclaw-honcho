@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { getHonchoMemorySearchManager, resolveHonchoMemoryBackendConfig } from "../runtime.js";
+import { readFileSync } from "node:fs";
+import {
+  getHonchoMemorySearchManager,
+  registerHonchoMemoryRuntime,
+  resolveHonchoMemoryBackendConfig,
+} from "../runtime.js";
 import type { PluginState } from "../state.js";
 
 type TestState = PluginState & {
@@ -152,6 +157,37 @@ function createState(baseUrl = "https://api.honcho.dev", { crossSessionSearch = 
 }
 
 describe("Honcho memory runtime", () => {
+  it("keeps all seven declared tool contracts", () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../openclaw.plugin.json", import.meta.url), "utf8"),
+    ) as { contracts?: { tools?: string[] } };
+    expect(new Set(manifest.contracts?.tools)).toEqual(new Set([
+      "honcho_session",
+      "honcho_context",
+      "honcho_search_conclusions",
+      "honcho_ask",
+      "honcho_search_messages",
+      "memory_search",
+      "memory_get",
+    ]));
+  });
+
+  it("registers through the current capability API without registering generic memory tools", () => {
+    const state = createState();
+    const registerMemoryCapability = vi.fn();
+
+    registerHonchoMemoryRuntime(
+      { registerMemoryCapability } as never,
+      state,
+    );
+
+    expect(registerMemoryCapability).toHaveBeenCalledTimes(1);
+    const capability = registerMemoryCapability.mock.calls[0]?.[0];
+    expect(capability.promptBuilder).toBeUndefined();
+    expect(capability.runtime).toBeDefined();
+    expect(capability.deterministicRecallToolName).toBeUndefined();
+  });
+
   it("filters search results by session key and returns session transcript paths", async () => {
     const state = createState("https://api.honcho.dev", { crossSessionSearch: false });
 

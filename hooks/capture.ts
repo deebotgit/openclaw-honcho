@@ -56,7 +56,10 @@ export async function flushMessages(
     } : {}),
   };
 
-  const session = await state.honcho.session(sessionKey, { metadata: sessionMeta });
+  // Do not pass metadata when opening an existing session. The Honcho SDK
+  // treats metadata on session() as replacement metadata, which can erase the
+  // persisted lastSavedIndex watermark before we read it.
+  const session = await state.honcho.session(sessionKey);
   const meta = await session.getMetadata();
   const existingMeta: Record<string, unknown> =
     meta && typeof meta === "object" ? (meta as Record<string, unknown>) : {};
@@ -127,13 +130,20 @@ export async function flushMessages(
   >;
   await session.addPeers(peerConfigs);
 
-  const extracted = extractMessages(
-    newRawMessages,
-    defaultParticipantPeer,
-    agentPeer,
-    state.cfg.noisePatterns,
-    (senderId) => resolvedPeers.get(senderId),
-  );
+  // Keep the original transcript index alongside each extracted message. Noise
+  // filtering can remove entries, so extracted.length is not a safe watermark
+  // for an intermediate batch.
+  const extracted: Array<{ message: ReturnType<typeof extractMessages>[number]; rawIndex: number }> = [];
+  for (let offset = 0; offset < newRawMessages.length; offset++) {
+    const [message] = extractMessages(
+      [newRawMessages[offset]],
+      defaultParticipantPeer,
+      agentPeer,
+      state.cfg.noisePatterns,
+      (senderId) => resolvedPeers.get(senderId),
+    );
+    if (message) extracted.push({ message, rawIndex: startIndex + offset });
+  }
 
   // participantSenderId = last active sender, used by tools to resolve the
   // session's current participant peer. Named "sender" (not "peer") to
@@ -141,19 +151,26 @@ export async function flushMessages(
   const updatedMeta: Record<string, unknown> = {
     ...existingMeta,
     ...sessionMeta,
-    lastSavedIndex: messages.length,
   };
   if (lastSenderId) {
     updatedMeta.participantSenderId = lastSenderId;
   }
 
   if (extracted.length === 0) {
-    await session.setMetadata(updatedMeta);
+    await session.setMetadata({ ...updatedMeta, lastSavedIndex: messages.length });
     return 0;
   }
 
-  await session.addMessages(extracted);
-  await session.setMetadata(updatedMeta);
+  const addMessagesLimit = 100;
+  for (let offset = 0; offset < extracted.length; offset += addMessagesLimit) {
+    const chunk = extracted.slice(offset, offset + addMessagesLimit);
+    await session.addMessages(chunk.map(({ message }) => message));
+    const isLastChunk = offset + addMessagesLimit >= extracted.length;
+    const lastSavedIndex = isLastChunk
+      ? messages.length
+      : chunk[chunk.length - 1].rawIndex + 1;
+    await session.setMetadata({ ...updatedMeta, lastSavedIndex });
+  }
   return extracted.length;
 }
 

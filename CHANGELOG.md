@@ -4,6 +4,13 @@ All notable changes to `@honcho-ai/openclaw-honcho` will be documented in this f
 
 ## Unreleased
 
+### Changed
+- **Selective compatibility port for published Honcho 1.5.5**: Added
+  metadata-safe session capture, raw-index watermarks, 100-message batching,
+  retry-safe progress, and OpenClaw 2026.9 capability registration with a
+  legacy fallback. The live plugin remains disabled pending supervised
+  self-hosted validation.
+
 ### Fixed
 - **Generic memory tools delegate to OpenClaw memory-core**: `memory_search` and `memory_get` now call OpenClaw's memory-core host runtime, so they use the configured local backend (QMD or builtin files) instead of returning Honcho session-transcript results under generic memory tool names. The Honcho-specific tools remain available as `honcho_*`.
 - **Memory Wiki corpus compatibility**: Generic memory tools now include registered memory corpus supplements, enabling `corpus=wiki` and `corpus=all` to work with Memory Wiki while Honcho owns the memory slot.

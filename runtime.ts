@@ -254,6 +254,26 @@ export function resolveHonchoMemoryBackendConfig(
 
 /** Register the Honcho runtime adapter when the host exposes memory runtime registration. */
 export function registerHonchoMemoryRuntime(api: any, state: PluginState): void {
+  // OpenClaw 2026.9.x uses capability registration. The host resolves the
+  // memory slot owner separately; when builtin memory-core owns that slot, this
+  // contribution supplies no runtime ownership and generic memory tools remain
+  // delegated to memory-core by tools/memory-passthrough.ts.
+  if (typeof api?.registerMemoryCapability === "function") {
+    api.registerMemoryCapability({
+      promptBuilder: undefined,
+      runtime: {
+        async getMemorySearchManager(params: { agentId?: string; sessionKey?: string }) {
+          return getHonchoMemorySearchManager(state, params);
+        },
+        resolveMemoryBackendConfig(params: { sessionKey?: string; agentId?: string } = {}) {
+          return resolveHonchoMemoryBackendConfig(params);
+        },
+      },
+    });
+    return;
+  }
+
+  // Compatibility path for older OpenClaw hosts.
   if (typeof api?.registerMemoryRuntime !== "function") {
     return;
   }

@@ -4,7 +4,37 @@
 
 AI-native memory with dialectic reasoning for OpenClaw. Uses [Honcho's](https://honcho.dev) peer paradigm to build and maintain separate models of the user and the agent — enabling context-aware conversations that improve over time. No local infrastructure required.
 
-This plugin uses OpenClaw's slot system (`kind: "memory"`) to replace the built-in memory plugins (`memory-core`, `memory-lancedb`). During setup, existing memory files can be migrated to Honcho. Workspace docs (`SOUL.md`, `AGENTS.md`, `BOOTSTRAP.md`) can be updated manually to reference Honcho's tools instead of the old file-based system.
+This fork keeps OpenClaw's builtin memory-core active for generic local memory
+search. When the plugin is enabled, Honcho-specific `honcho_*` tools provide
+peer-aware Honcho memory, while `memory_search` and `memory_get` continue to
+delegate to OpenClaw memory-core and its configured corpus supplements. During
+setup, existing memory files can still be migrated to Honcho.
+
+## Fork compatibility and memory ownership
+
+This fork is maintained against OpenClaw **2026.9.x** and selectively ports
+safe improvements from published Honcho plugin releases. The current port
+includes:
+
+- capture metadata preservation when reopening an existing session;
+- raw transcript-index watermarks that survive noise filtering;
+- batches of at most 100 Honcho messages with progress after each successful
+  batch; and
+- the OpenClaw 2026.9 capability-registration adapter, with a legacy fallback.
+
+The memory boundary is intentional:
+
+| Tool/category | Owner |
+| --- | --- |
+| `honcho_*` tools and Honcho capture | Honcho (cloud or self-hosted) |
+| `memory_search` / `memory_get` | OpenClaw memory-core |
+| local Markdown memory and Memory Wiki supplements | OpenClaw memory-core / registered corpus supplements |
+
+The capability adapter does not claim deterministic recall or replace the
+builtin memory slot when memory-core owns it. The live deployment currently
+keeps this plugin disabled; enabling it is a separate supervised validation
+step. Do not install the published package over this fork without reviewing
+the memory-ownership differences first.
 
 ## Install
 
@@ -153,7 +183,9 @@ Once installed, the plugin works automatically:
 - **Multi-Peer Model** — Honcho maintains separate representations for each participant. Whenever an inbound message carries a `sender_id` (group chats, and DMs on platforms like Telegram), that sender gets their own peer, using their platform ID directly as the Honcho peer ID (or aliased via the [peers file](#peer-mappings) if configured). Each OpenClaw agent gets its own Honcho peer (default `agent-{id}`). The default `owner` peer is used as a fallback when a channel emits no sender metadata, and — on legacy installs whose peers file uses `defaultUnknownPolicy: "owner"` — for any unknown sender. **Migration boundary:** historical turns already attributed to `owner` (or to any prior peer ID) are not retroactively re-attributed when the plugin upgrades or when `peers` / `defaultUnknownPolicy` change. Only new inbound `sender_id`s create per-sender peers, so pre-existing sessions may show mixed attribution across the rollout. This gives every participant isolated, personalized memory going forward.
 - **Clean Persistence** — Platform metadata (conversation info, sender headers, thread context, forwarded messages) is stripped before saving to Honcho, ensuring only meaningful content is persisted. Noise messages (heartbeat acks, cron boilerplate, startup commands) are dropped entirely via configurable pattern filters.
 
-Honcho handles all reasoning and synthesis in the cloud.
+When enabled, Honcho handles reasoning and synthesis for Honcho-specific
+tools. OpenClaw memory-core remains responsible for generic local memory
+search in this fork.
 
 ## Multi-Agent Support
 
